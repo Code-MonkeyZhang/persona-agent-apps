@@ -1,0 +1,6 @@
+记一笔账。一次只记一笔，用户一句话说了多笔就各调用一次。
+
+- 用户说"午饭 35" → amount=35，category=餐饮，title=午饭。
+- 用户说"发了工资一万八" → kind=income，amount=18000，category=工资。
+- 用户没说金额时把 amount 留空，工具会返回要向用户追问的问题。
+- 调用后立即入账。用户语气不确定（"好像""大概"）时，先把金额问清楚再调用。记错了可以用 update_transaction 或 delete_transaction 改正。

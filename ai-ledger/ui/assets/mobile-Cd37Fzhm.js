@@ -1,0 +1,1 @@
+import{s as e,t,w as n,x as r,y as i}from"./src-YpKY3trb.js";var a=n(r(),1),o=i(),s=e();(0,o.createRoot)(document.getElementById(`root`)).render((0,s.jsx)(a.StrictMode,{children:(0,s.jsx)(t,{platform:`mobile`})}));

@@ -1,0 +1,7 @@
+{
+  "type": "stdio",
+  "command": "uv",
+  "args": ["run", "--directory", "${SERVERS_DIR}/ai-ledger", "ai-ledger"],
+  "agentApp": true,
+  "supportedUI": ["desktop", "mobile"]
+}
