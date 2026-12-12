@@ -1,0 +1,6 @@
+新增一张卡片，调用后立即加入，状态落在本看板主线的第一段。
+
+- 用户说"把这个视频加到存货 https://…" → board=input，title=视频标题，url=链接，type=视频。
+- 用户说"想写一篇关于 xx 的文章" → board=output，title=xx。
+- 用户说"React 课多了一章 xx" → board=study，course=react，title=xx。
+- title 必填。同样的链接已经在看板里时不会重复加入，工具会返回已有的那一条。

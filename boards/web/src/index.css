@@ -1,0 +1,214 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * The panel is light only. Pinning the dark variant to a class that is never
+ * set keeps the dark: utilities shipped inside the shadcn components inert,
+ * even when the host system prefers a dark appearance.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Board theme tokens. The colors are the ones the four old boards drew with,
+ * plus a block of shadcn contract variables mapped onto them so the Radix
+ * based components share one palette.
+ */
+:root {
+  color-scheme: light;
+  --brand: #6366f1;
+  --brand-strong: #4f46e5;
+  --brand-soft: #eef2ff;
+  --brand-ink: #4338ca;
+  --page: #f2f2f7;
+  --card: #ffffff;
+  --label: #1c1c1e;
+  --label-secondary: #8e8e93;
+  --label-tertiary: #a1a1aa;
+  --line: #e6e6eb;
+  --line-strong: #d8d8dd;
+  --fill: rgba(118, 118, 128, 0.12);
+  --fill-2: rgba(0, 0, 0, 0.06);
+  --chip: #f1f1f4;
+  --red: #ef4444;
+  --warning: #fef9c3;
+  --warning-line: #fde68a;
+  --warning-ink: #854d0e;
+  --material: rgba(246, 246, 246, 0.98);
+  --hairline: rgba(60, 60, 67, 0.29);
+
+  --background: #ffffff;
+  --foreground: var(--label);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --card-foreground: var(--label);
+  --popover: var(--card);
+  --popover-foreground: var(--label);
+  --secondary: var(--fill);
+  --secondary-foreground: var(--label);
+  --muted: var(--fill);
+  --muted-foreground: var(--label-secondary);
+  --accent: var(--fill);
+  --accent-foreground: var(--label);
+  --destructive: var(--red);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--brand);
+  --radius: 0.875rem;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-label: var(--label);
+  --color-label-secondary: var(--label-secondary);
+  --color-label-tertiary: var(--label-tertiary);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fill: var(--fill);
+  --color-fill-2: var(--fill-2);
+  --color-chip: var(--chip);
+  --color-warning: var(--warning);
+  --color-warning-line: var(--warning-line);
+  --color-warning-ink: var(--warning-ink);
+  --color-hairline: var(--hairline);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: calc(var(--radius) - 2px);
+  --radius-xl: var(--radius);
+
+  --animate-sheet-in: sheet-in 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-sheet-out: sheet-out 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  --animate-pop-in: pop-in 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-pop-out: pop-out 0.16s ease-in forwards;
+  --animate-rise-in: rise-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.96);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.96);
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--page);
+    color: var(--label);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: default;
+  }
+
+  /*
+   * Tailwind v4 leaves a bare border utility on currentColor, and the shadcn
+   * components ship such utilities. Pinning the default border color to the
+   * hairline token fixes every one of them without patching each component.
+   */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--line);
+  }
+
+  /* Keyboard focus gets a neutral ring in place of the blue one the browser draws. */
+  :where(button, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--label-secondary);
+    outline-offset: 2px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * A card follows the finger the moment it is touched, so the long press of
+ * the system must not select its text or peek at the link it carries.
+ */
+@utility no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

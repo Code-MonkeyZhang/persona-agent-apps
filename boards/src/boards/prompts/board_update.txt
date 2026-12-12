@@ -1,0 +1,6 @@
+按编号修改一张卡片，只改传入的字段，没传的不动。调用后立即生效。
+
+- board 和 id 必填，id 来自 board_query 返回里每条前面的 [编号]。
+- 可以改 title、body 和本看板的分类字段，例如 input 的 type、topic、priority，output 的 difficulty、priority，study 的 value。字段传 null 或空字符串表示清空。
+- 用户说"把这期的要点记到备注里" → board=input，id=输入#90，body=要点。
+- 用户说"给没分级的补上难度和优先级" → 先 board_query 传 tag=未定 找到卡片，读过内容后逐张 board_update。

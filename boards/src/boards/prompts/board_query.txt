@@ -1,0 +1,5 @@
+查询卡片。每条结果以 [编号] 开头，修改、移动和删除都要用这个编号。
+
+- 不传 board 时四个看板都查。用户说"存货里 P0 的还有哪些" → board=input，status=存货，priority=P0。
+- tag 匹配卡片上的分类标签，例如 播客、技术、React、Easy 或 issue 的 label。tag 或 priority 传 未定 可以筛出还没分拣的卡片。
+- keyword 搜索标题和备注。不传 limit 时最多显示 20 条。

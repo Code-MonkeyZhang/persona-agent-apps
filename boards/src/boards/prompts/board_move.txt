@@ -1,0 +1,5 @@
+把一张或多张卡片移到另一个状态，调用后立即生效。
+
+- board 必填，ids 填编号数组，status 填目标状态名，状态名以 board_list 返回的为准。
+- 用户说"第 90 期看完了" → 先 board_query 找到编号，再 board_move 传 board=input，ids=["输入#90"]，status=已消费。
+- 用户说"把这几期移到准备消费" → ids 里放多个编号，一次调用完成。
