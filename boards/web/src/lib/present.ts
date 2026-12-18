@@ -154,6 +154,11 @@ export function hasForm(board: Board): boolean {
   return board.fields.some((field) => field.editable && field.kind !== "enum")
 }
 
+/** Whether a card has a field only the form can change, like a number or a flag. Links and notes are changed in place in the detail. */
+export function needsForm(board: Board): boolean {
+  return board.fields.some((field) => field.editable && (field.kind === "number" || field.kind === "flag"))
+}
+
 /** The day part of a timestamp in the local zone, like 12/10. */
 export function dayLabel(iso: string | null | undefined): string | null {
   if (!iso) return null

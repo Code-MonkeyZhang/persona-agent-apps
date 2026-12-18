@@ -15,7 +15,7 @@ from boards.service import BoardService
 pytest.importorskip("httpx")
 from starlette.testclient import TestClient  # noqa: E402
 
-from support import FakeGitHub, canned_project, legacy_package  # noqa: E402
+from support import FakeGitHub, FakeTitles, canned_project, legacy_package  # noqa: E402
 
 OWNER = {"owner": "Code-MonkeyZhang", "project": 6}
 
@@ -30,12 +30,13 @@ def stack(tmp_path):
     icon = tmp_path / "icon.png"
     icon.write_bytes(b"\x89PNG\r\n\x1a\n")
     github = FakeGitHub(canned_project())
+    titles = FakeTitles()
     store = Store(tmp_path / "boards.db")
     legacy.import_package(store, legacy_package(), {"articles_root": str(tmp_path), "study_root": str(tmp_path)})
-    service = BoardService(store, client_factory=lambda token: github)
+    service = BoardService(store, client_factory=lambda token: github, title_fetcher=titles)
     hub = PanelHub()
     app = create_http_app(service, hub, ui, icon, "0.0.0")
-    yield SimpleNamespace(app=app, service=service, hub=hub, github=github, store=store, tmp_path=tmp_path)
+    yield SimpleNamespace(app=app, service=service, hub=hub, github=github, titles=titles, store=store, tmp_path=tmp_path)
     store.close()
 
 
@@ -302,6 +303,38 @@ def test_a_note_is_read_and_a_folder_is_opened_over_http(client, stack, monkeypa
     assert client.post("/api/boards/study/cards/react%2F1/open", json={"kind": "notes"}).json() == {"error": "kind 取 transcripts 或 code"}
     assert client.post("/api/boards/study/cards/react%2F99/open", json={"kind": "code"}).status_code == 404
     assert len(opened) == 2
+
+
+def test_the_title_of_a_card_is_read_from_its_link_over_http(client, stack):
+    stack.titles.answers["https://www.youtube.com/watch?v=2"] = "黄仁勋专访"
+    with client.websocket_connect("/ws") as panel:
+        panel.receive_json()
+        read = client.post("/api/boards/input/cards/2/title")
+        assert read.status_code == 200 and read.json()["title"] == "黄仁勋专访"
+        assert panel.receive_json() == {"type": "change", "reason": "panel", "board": "input", "ids": ["2"]}
+    assert client.get("/api/boards/input/cards/2").json()["title"] == "黄仁勋专访"
+
+    # The route comes before the card itself, so an id with a slash reaches it too.
+    assert client.post("/api/boards/study/cards/react%2F12/title").json() == {"error": "这张卡片没有内容地址"}
+    assert client.post("/api/boards/input/cards/3/title").json() == {"error": "这张卡片没有内容地址"}
+    assert client.post("/api/boards/input/cards/99/title").status_code == 404
+    stack.titles.failure = "网站返回了 HTTP 403"
+    refused = client.post("/api/boards/input/cards/2/title")
+    assert refused.status_code == 400 and refused.json() == {"error": "没能从链接读到标题：网站返回了 HTTP 403"}
+
+
+def test_an_agent_adds_a_link_alone_and_the_panels_hear_it(client, stack):
+    stack.titles.answers["https://www.youtube.com/watch?v=7"] = "Agent 读到的标题"
+    with client.websocket_connect("/ws") as panel:
+        panel.receive_json()
+        result = _agent_call(client, stack, "board_add", {"board": "input", "url": "https://www.youtube.com/watch?v=7"})
+        assert result.content[0].text == "已加入 [输入#4] Agent 读到的标题，存货"
+        assert panel.receive_json() == {"type": "change", "reason": "agent", "action": "create", "board": "input", "ids": ["4"]}
+    # A page that names nothing sends the Agent back to the user, and nothing to the panels.
+    sent = _count_broadcasts(stack.hub)
+    asked = _agent_call(client, stack, "board_add", {"board": "input", "url": "https://example.com/9"})
+    assert asked.content[0].text.startswith("没能从这个链接读到标题") and sent == []
+    assert len(client.get("/api/boards/input").json()["cards"]) == 4
 
 
 def test_a_hub_forgets_a_socket_that_has_gone(client, stack):

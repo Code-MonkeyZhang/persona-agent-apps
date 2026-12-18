@@ -32,6 +32,7 @@ from .catalog import (
 from .db import CardNotFound, Store, from_iso, make_card, to_iso, utcnow
 from .github import DIFFICULTY_FIELD, GH_LOGIN, PRIORITY_FIELD, PROJECT_NUMBER, STATUS_FIELD, GitHubClient, GitHubError
 from .log import log
+from .webtitle import TitleError, fetch_title
 
 # The platform injects both into every Agent App tool call and overwrites
 # whatever the model put there. They name the conversation a call came from.
@@ -178,10 +179,12 @@ def _handout_folder(material: Path, card_id: str) -> Path | None:
 class BoardService:
     """Validation and execution for the four boards."""
 
-    def __init__(self, store: Store, client_factory=None) -> None:
+    def __init__(self, store: Store, client_factory=None, title_fetcher=None) -> None:
         self._store = store
         self._client = client_factory or (lambda token: GitHubClient(token))
         self._sync_lock = threading.Lock()
+        # Reads the title of a page from its link. The tests swap it for one that never touches the network.
+        self._title = title_fetcher or fetch_title
 
     @property
     def store(self) -> Store:
@@ -733,16 +736,43 @@ class BoardService:
         _reveal(target)
         return {"path": str(target)}
 
+    def fetch_title(self, board_key: object, card_id: str) -> dict:
+        """Read the title of the page a card points at and make it the title of the card."""
+        board = self.definition(board_key)
+        card = self._store.card(board.key, card_id)
+        if card is None:
+            raise CardNotFound
+        if board.external:
+            raise BoardError(f"看板{board.name}的标题在 GitHub 上改")
+        url = card["fields"].get("url")
+        if not url:
+            raise BoardError("这张卡片没有内容地址")
+        try:
+            title = self._title(url)
+        except TitleError as error:
+            raise BoardError(f"没能从链接读到标题：{error}") from error
+        if title == card["title"]:
+            return self._present(board, card)
+        log("INFO", "title_fetched", board=board.key, id=card["id"])
+        return self.patch(board.key, card["id"], {"title": title})
+
     # --- Agent tools -----------------------------------------------------------
 
     def tool_add(self, args: dict) -> ToolResult:
-        """Add one card at once, unless the board already holds the same one."""
+        """Add one card at once, unless the board already holds the same one.
+
+        A card of the input board may arrive with a link and no title. The
+        title is then read from the page the link points at, and the Agent
+        is asked for one when the page does not name itself.
+        """
+        ask_for_title = ToolResult("缺少标题，暂未加入。请向用户追问这张卡片的标题是什么。", "clarified")
         try:
             board = self.definition(args.get("board"))
             if not board.can_add:
                 raise BoardError(f"看板{board.name}是 GitHub Project 的镜像，卡片在 GitHub 上增删")
-            if _clean(args.get("title")) is None:
-                return ToolResult("缺少标题，暂未加入。请向用户追问这张卡片的标题是什么。", "clarified")
+            # Only the input board takes a link, and only a link can stand in for a title.
+            if _clean(args.get("title")) is None and not (board.key == "input" and _clean(args.get("url"))):
+                return ask_for_title
             changes = self._changes(board, args, strict=True, creating=True)
         except BoardError as error:
             return ToolResult(f"没有加入：{error}", "failed")
@@ -752,6 +782,14 @@ class BoardService:
                 f"看板里已经有这一条：[{self.code(board, duplicate)}] {duplicate['title']}，没有重复加入。"
                 "用户确实要再加一条时带上 allow_duplicate=true 重新调用。", "no_action",
             )
+        if _clean(args.get("title")) is None:
+            try:
+                args = {**args, "title": self._title(changes["url"])}
+            except TitleError as error:
+                log("WARN", "title_unreadable", error=str(error))
+                return ToolResult(
+                    f"没能从这个链接读到标题，暂未加入。请向用户追问这张卡片的标题是什么。", "clarified",
+                )
         try:
             card = self.create(board.key, args, source="agent", strict=True, origin=_origin(args))
         except BoardError as error:

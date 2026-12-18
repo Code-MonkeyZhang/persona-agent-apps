@@ -6,7 +6,10 @@ from boards import legacy
 from boards.db import Store
 from boards.service import BoardService
 
-from support import FakeGitHub, canned_project, legacy_package
+from support import FakeGitHub, FakeTitles, VIDEO, canned_project, legacy_package
+
+# The title the page of VIDEO names, which the fake reader answers with.
+VIDEO_TITLE = "黄仁勋专访：算力的未来"
 
 
 @pytest.fixture
@@ -24,8 +27,13 @@ def github():
 
 
 @pytest.fixture
-def service(store, github):
-    return BoardService(store, client_factory=lambda token: github)
+def titles():
+    return FakeTitles({VIDEO: VIDEO_TITLE})
+
+
+@pytest.fixture
+def service(store, github, titles):
+    return BoardService(store, client_factory=lambda token: github, title_fetcher=titles)
 
 
 @pytest.fixture
@@ -40,9 +48,9 @@ def filled(tmp_path):
 
 
 @pytest.fixture
-def local(filled, github):
-    """A service over the filled store whose GitHub client is the fake one."""
-    return BoardService(filled, client_factory=lambda token: github)
+def local(filled, github, titles):
+    """A service over the filled store whose GitHub client and title reader are the fake ones."""
+    return BoardService(filled, client_factory=lambda token: github, title_fetcher=titles)
 
 
 @pytest.fixture

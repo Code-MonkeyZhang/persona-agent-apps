@@ -1,10 +1,13 @@
 /**
  * A sheet from the bottom edge of a phone, or a centered dialog on a desktop
- * panel, plus the iOS style alert.
+ * panel, plus the iOS style alert. The body of a sheet draws no scrollbar. Its
+ * top and bottom edges fade the content that scrolls under them, which says
+ * where more content waits.
  */
 
 import type { ReactNode } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { useScrollFade } from "@/hooks/useScrollFade"
 import { cn } from "@/lib/utils"
 
 export type SheetVariant = "sheet" | "dialog"
@@ -37,6 +40,9 @@ export function Sheet({
   bodyClassName?: string
   variant?: SheetVariant
 }) {
+  // The dialog content is mounted only while it is open, so the body arrives after the first render and the ref has to be a callback.
+  const { scrollRef, maskImage } = useScrollFade()
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -64,7 +70,14 @@ export function Sheet({
             <div className="flex min-w-0 flex-1 items-center justify-end">{trailing}</div>
           </div>
         )}
-        <div className={cn("mx-auto min-h-0 w-full flex-1 overflow-y-auto overscroll-contain", bodyClassName)}>{children}</div>
+        {/* The content sits in one box, which is what the fade watches for a change of height. */}
+        <div
+          ref={scrollRef}
+          className={cn("no-scrollbar mx-auto min-h-0 w-full flex-1 overflow-y-auto overscroll-contain", bodyClassName)}
+          style={{ maskImage, WebkitMaskImage: maskImage }}
+        >
+          <div>{children}</div>
+        </div>
         {footer && <div className="shrink-0 px-4 pt-2 pb-[max(env(safe-area-inset-bottom),16px)]">{footer}</div>}
       </DialogContent>
     </Dialog>

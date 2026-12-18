@@ -153,7 +153,7 @@ def test_handshake_tools_and_the_three_channels(running):
         "board_list", "board_query", "board_add", "board_move", "board_update", "board_delete",
     ]
     add = listed[2]["inputSchema"]
-    assert add["required"] == ["board", "title"] and add["properties"]["board"]["enum"] == ["task", "study", "input", "output"]
+    assert add["required"] == ["board"] and add["properties"]["board"]["enum"] == ["task", "study", "input", "output"]
     assert add["properties"]["agentId"] == {"type": "string", "description": "平台自动注入，无需填写"}
     assert "agentId" not in add.get("required", [])
 

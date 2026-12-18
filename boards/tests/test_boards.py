@@ -8,7 +8,7 @@ from boards import catalog
 from boards.db import CardNotFound
 from boards.service import SYNC_TTL_SECONDS, BoardError
 
-from support import issue
+from support import issue, VIDEO, VIDEO_TITLE
 
 FIRST = "2026-01-05T02:47:24.424Z"
 
@@ -27,7 +27,7 @@ def test_definitions_follow_the_catalog(service):
     empty = service.definitions()
     assert list(empty) == ["task", "study", "input", "output"]
     assert [status.name for status in empty["input"].statuses] == ["存货", "准备消费", "在消费中", "已消费"]
-    assert [(status.name, status.side) for status in empty["output"].statuses][-1] == (None, True)
+    assert [(status.name, status.side) for status in empty["output"].statuses][0] == (None, True)
     # Before the first sync the task board shows the Status options it already knows.
     assert [status.name for status in empty["task"].statuses] == [None, "Backlog", "Ready", "In progress", "In review", "Done"]
     assert [option.value for option in empty["study"].field("course").options] == []
@@ -58,7 +58,7 @@ def test_bootstrap_lists_the_boards_in_tab_order(service, github):
     bootstrap = service.bootstrap()
     assert [board["key"] for board in bootstrap["boards"]] == ["task", "study", "input", "output"]
     assert bootstrap["boards"][2]["colorField"] == "type"
-    assert bootstrap["boards"][3]["statuses"][-1] == {"name": None, "label": "无状态", "color": "#d4d4d8", "side": True}
+    assert bootstrap["boards"][3]["statuses"][0] == {"name": None, "label": "无状态", "color": "#d4d4d8", "side": True}
     assert bootstrap["task"] == {"configured": True, "syncedAt": None, "stale": False, "owner": "Code-MonkeyZhang", "project": 6}
 
 
@@ -128,6 +128,68 @@ def test_add_leaves_what_it_cannot_judge_unset(service):
     assert service.store.card("input", "1")["fields"] == {
         "type": None, "topic": None, "priority": None, "url": None, "link": None,
     }
+
+
+def test_a_link_alone_names_its_card_from_its_page(service, titles):
+    result = service.tool_add({"board": "input", "url": VIDEO, "type": "播客", "agentId": "agent-1", "sessionId": "session-1"})
+    assert result.outcome == "completed" and result.text == f"已加入 [输入#1] {VIDEO_TITLE}，存货，播客"
+    assert result.change == {"action": "create", "board": "input", "ids": ["1"]}
+    assert titles.calls == [VIDEO]
+    # The conversation that made the call is kept, as on any other card.
+    card = service.store.card("input", "1")
+    assert (card["title"], card["agentId"], card["sessionId"]) == (VIDEO_TITLE, "agent-1", "session-1")
+
+
+def test_a_link_whose_page_does_not_name_itself_asks_for_the_title(service, titles):
+    titles.failure = "网站返回了 HTTP 403"
+    result = service.tool_add({"board": "input", "url": "https://example.com/1", "type": "文章"})
+    assert result.outcome == "clarified" and result.text.startswith("没能从这个链接读到标题，暂未加入")
+    assert result.change is None and service.store.cards("input") == []
+
+
+def test_a_title_is_read_only_for_the_input_board_and_only_when_it_is_missing(service, local, titles):
+    _add(service)
+    assert service.tool_add({"board": "output", "url": "https://example.com/1"}).outcome == "clarified"
+    assert service.tool_add({"board": "study", "url": "https://example.com/1"}).outcome == "clarified"
+    assert local.tool_add({"board": "study", "title": "New chapter", "course": "React"}).outcome == "completed"
+    # A link that is already on the board is answered before its page is read.
+    again = service.tool_add({"board": "input", "url": VIDEO})
+    assert again.outcome == "no_action" and titles.calls == []
+
+
+def test_an_invalid_link_without_a_title_fails_before_anything_is_read(service, titles):
+    result = service.tool_add({"board": "input", "url": "javascript:alert(1)"})
+    assert (result.outcome, result.text) == ("failed", "没有加入：链接不是有效的 http 或 https 地址：javascript:alert(1)")
+    assert titles.calls == []
+
+
+def test_the_title_of_a_card_is_read_again_from_its_link(local, titles):
+    titles.answers["https://www.youtube.com/watch?v=2"] = "黄仁勋专访"
+    card = local.fetch_title("input", "2")
+    assert card["title"] == "黄仁勋专访" and local.store.card("input", "2")["title"] == "黄仁勋专访"
+    # Everything else on the card stays as it was.
+    assert card["fields"]["link"] == "收集/专访.md" and card["body"] == "看过一半" and card["status"] == "已消费"
+    # A page that names the card as it is already named changes nothing.
+    before = local.store.card("input", "2")
+    assert local.fetch_title("input", "2") == card and local.store.card("input", "2") == before
+    assert titles.calls == ["https://www.youtube.com/watch?v=2"] * 2
+
+
+def test_a_title_that_cannot_be_read_changes_nothing_and_says_why(local, titles):
+    titles.failure = "连不上这个链接：timed out"
+    before = local.store.card("input", "2")
+    with pytest.raises(BoardError, match="没能从链接读到标题：连不上这个链接：timed out"):
+        local.fetch_title("input", "2")
+    assert local.store.card("input", "2") == before
+
+
+def test_a_card_without_a_link_and_the_mirror_have_no_title_to_read(local, synced):
+    with pytest.raises(BoardError, match="这张卡片没有内容地址"):
+        local.fetch_title("input", "3")
+    with pytest.raises(CardNotFound):
+        local.fetch_title("input", "99")
+    with pytest.raises(BoardError, match="看板任务的标题在 GitHub 上改"):
+        synced.fetch_title("task", "desktop/32")
 
 
 def test_add_puts_a_new_card_at_the_start_of_the_line_of_its_board(service, local):
@@ -383,7 +445,7 @@ def test_list_names_every_board_with_its_counts_and_what_is_unset(local):
                         "编号是课程 id 加章节号，形如 react#S12。其中对项目价值未定 1。")
     assert lines[3] == ("内容输入（input）：存货 2，准备消费 0，在消费中 0，已消费 1。"
                         "编号形如 输入#90。其中形式未定 1，领域未定 1，优先级未定 1。")
-    assert lines[4] == ("内容输出（output）：想法 1，写作中 0，待发布 0，已发布 0，无状态 1。"
+    assert lines[4] == ("内容输出（output）：无状态 1，想法 1，写作中 0，待发布 0，已发布 0。"
                         "编号形如 输出#90。其中难度未定 1，优先级未定 1。")
     assert lines[5] == "任务看板还没有录入 GitHub Token，读不到 GitHub 上的数据。" and lines[-1].startswith("当前时间：")
 

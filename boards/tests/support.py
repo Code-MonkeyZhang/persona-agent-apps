@@ -1,8 +1,13 @@
-"""Canned data and a GitHub client that answers without the network."""
+"""Canned data and clients that answer without the network."""
 
 import copy
 
 from boards.github import GitHubError
+from boards.webtitle import TitleError
+
+# The link the helper that adds a card uses, and the title its page names.
+VIDEO = "https://www.youtube.com/watch?v=1"
+VIDEO_TITLE = "黄仁勋专访：算力的未来"
 
 
 def issue(number, repo="persona-agent", *, state="OPEN", **values):
@@ -70,6 +75,23 @@ class FakeGitHub:
     def clear_option(self, project_id, item_id, field_id) -> None:
         self._gate()
         self.writes.append(("clear", item_id, field_id))
+
+
+class FakeTitles:
+    """Answers like the title reader from a dict of link to title, and records every link it was asked about."""
+    def __init__(self, answers: dict[str, str] | None = None) -> None:
+        self.answers = answers or {}
+        # When set, every call fails with this message.
+        self.failure: str | None = None
+        self.calls: list[str] = []
+
+    def __call__(self, url: str) -> str:
+        self.calls.append(url)
+        if self.failure:
+            raise TitleError(self.failure)
+        if url not in self.answers:
+            raise TitleError("页面没有标题")
+        return self.answers[url]
 
 
 def legacy_package():

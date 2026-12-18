@@ -57,10 +57,13 @@ TOOLS = [
         description=load_prompt("board_add"),
         inputSchema={
             "type": "object",
-            "required": ["board", "title"],
+            "required": ["board"],
             "properties": {
                 "board": _BOARD,
-                "title": {"type": "string", "description": "标题，必填"},
+                "title": {
+                    "type": "string",
+                    "description": "标题。input 的卡片带了 url 时可以留空，服务会从链接读取标题，读不到时再向用户追问",
+                },
                 **_FIELDS,
                 "allow_duplicate": {
                     "type": "boolean",

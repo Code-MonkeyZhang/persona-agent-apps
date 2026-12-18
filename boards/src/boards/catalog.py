@@ -232,12 +232,13 @@ INPUT = Board(
 
 OUTPUT = Board(
     key="output", name="内容输出", prefix="输出", id_kind="number",
+    # The empty status comes first, as on the task board, so a card that has none waits on the left to be sorted into a column.
     statuses=(
+        Status(None, "无状态", "#d4d4d8", side=True),
         Status("想法", "想法", "#a1a1aa"),
         Status("写作中", "写作中", "#3b82f6"),
         Status("待发布", "待发布", "#f59e0b"),
         Status("已发布", "已发布", "#16a34a"),
-        Status(None, "无状态", "#d4d4d8", side=True),
     ),
     terminal="已发布", color_field=None,
     fields=(

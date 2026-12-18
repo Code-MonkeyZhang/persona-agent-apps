@@ -66,6 +66,9 @@ export const api = {
   move: (board: BoardKey, ids: string[], status: string | null) =>
     request<MoveResult>(`/boards/${board}/move`, json({ ids, status })),
   note: (board: BoardKey, id: string) => request<Note>(`/boards/${board}/cards/${segment(id)}/note`),
+  /** Reads the title of the page a card points at. The server makes it the title of the card. */
+  fetchTitle: (board: BoardKey, id: string) =>
+    request<Card>(`/boards/${board}/cards/${segment(id)}/title`, { method: "POST" }),
   openFolder: (board: BoardKey, id: string, kind: "transcripts" | "code") =>
     request<{ path: string }>(`/boards/${board}/cards/${segment(id)}/open`, json({ kind })),
 

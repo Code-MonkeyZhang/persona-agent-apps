@@ -399,6 +399,7 @@ export function BoardView({ boardKey, active, platform }: { boardKey: BoardKey; 
       readOnly={readOnly}
       onClose={() => setOpenId(null)}
       onPatch={(input) => store.patch(boardKey, openCard.id, input)}
+      onFetchTitle={() => store.fetchTitle(boardKey, openCard.id)}
       onEdit={() => setForm({ open: true, card: openCard })}
       onDelete={() => askDelete(openCard)}
       onOpenDraft={() => openNote(openCard)}

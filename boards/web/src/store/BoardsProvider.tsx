@@ -47,6 +47,8 @@ interface BoardsValue {
   syncTasks: (force?: boolean) => Promise<void>
   create: (board: BoardKey, input: CardInput) => Promise<Card>
   patch: (board: BoardKey, id: string, input: CardInput) => Promise<Card>
+  /** Reads the title of the page a card points at and returns the card as the server holds it afterwards. */
+  fetchTitle: (board: BoardKey, id: string) => Promise<Card>
   move: (board: BoardKey, ids: string[], status: string | null) => Promise<MoveResult>
   remove: (board: BoardKey, id: string) => Promise<void>
   saveToken: (token: string) => Promise<void>
@@ -261,6 +263,21 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
     [merge, fail],
   )
 
+  const fetchTitle = useCallback(
+    async (board: BoardKey, id: string): Promise<Card> => {
+      try {
+        // The title is unknown until the server has read it, so there is nothing to show ahead of the answer.
+        const saved = await api.fetchTitle(board, id)
+        merge(board, [saved])
+        return saved
+      } catch (caught) {
+        fail(caught)
+        throw caught
+      }
+    },
+    [merge, fail],
+  )
+
   const move = useCallback(
     async (board: BoardKey, ids: string[], status: string | null): Promise<MoveResult> => {
       const affected = (latest.current.cards[board] ?? []).filter((card) => ids.includes(card.id))
@@ -379,6 +396,7 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
     syncTasks,
     create,
     patch,
+    fetchTitle,
     move,
     remove,
     saveToken,

@@ -49,7 +49,8 @@ def make_handlers(service: BoardService, hub: PanelHub):
             # The task mirror is refreshed before it is read, so the Agent never answers from stale data.
             if touches_task(name, arguments):
                 await anyio.to_thread.run_sync(service.ensure_fresh)
-            result = dispatch(service, name, arguments)
+            # The service runs off the event loop, so reading a title from the web never stalls the panels.
+            result = await anyio.to_thread.run_sync(dispatch, service, name, arguments)
         except KeyError:
             result, error = ToolResult(f"未知工具: {name}"), True
         except Exception as e:  # noqa: BLE001 - one bad call must not kill the channel

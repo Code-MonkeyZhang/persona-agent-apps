@@ -184,6 +184,13 @@ def create_http_app(service: BoardService, hub: PanelHub, ui_dir: Path, icon_pat
         data = await _body(request)
         return JSONResponse(await call(service.open_folder, request.path_params["card_id"], data.get("kind")))
 
+    @api
+    async def fetch_card_title(request: Request):
+        board = await call(service.definition, request.path_params["board"])
+        card = await call(service.fetch_title, board.key, request.path_params["card_id"])
+        await notify("panel", board.key, [card["id"]])
+        return JSONResponse(card)
+
     # --- The task mirror and its token ------------------------------------------
 
     @api
@@ -229,9 +236,10 @@ def create_http_app(service: BoardService, hub: PanelHub, ui_dir: Path, icon_pat
         Route("/api/boards/{board}", list_cards),
         Route("/api/boards/{board}/cards", create_card, methods=["POST"]),
         Route("/api/boards/{board}/move", move_cards, methods=["POST"]),
-        # The two routes below a card come first, because a card id may itself hold a slash.
+        # The three routes below a card come first, because a card id may itself hold a slash.
         Route("/api/boards/{board}/cards/{card_id:path}/note", read_note),
         Route("/api/boards/{board}/cards/{card_id:path}/open", open_folder, methods=["POST"]),
+        Route("/api/boards/{board}/cards/{card_id:path}/title", fetch_card_title, methods=["POST"]),
         Route("/api/boards/{board}/cards/{card_id:path}", read_card),
         Route("/api/boards/{board}/cards/{card_id:path}", patch_card, methods=["PATCH"]),
         Route("/api/boards/{board}/cards/{card_id:path}", delete_card, methods=["DELETE"]),
